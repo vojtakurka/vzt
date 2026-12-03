@@ -64,7 +64,7 @@ input[readonly]{background:var(--acbg);border-color:var(--ac);font-weight:700}
 <div class="tabs">
  <div class="seg" id="segK"><button data-k="duct">Potrubí</button><button data-k="grille">Mřížka</button></div>
 </div>
-<p class="sub">Zvolte veličinu, kterou chcete vypočítat, kliknutím na její název; ostatní zadejte.</p>
+<p class="sub">Zvolte veličinu, kterou chcete vypočítat, kliknutím na její název; ostatní zadejte. Do polí můžete psát i výrazy, např. 3500+720, 600*3 nebo (1200+800)/2. Podporované jsou + − * /, závorky, x nebo × jako násobení a desetinná čárka i tečka.</p>
 <div id="card"></div>
 <div class="info" id="info"></div>
 <p class="sub" id="foot" style="margin-top:12px"></p>
@@ -85,7 +85,21 @@ const isDim=k=>k==='W'||k==='H'||k==='D';
 const ser=()=>shape==='round'?SER.round:SER.rect;
 const name=k=>({W:'Šířka',H:'Výška',D:'Průměr',E:'Efektivní plocha',Q:'Průtok vzduchu',V:'Rychlost proudění'}[k])+(isDim(k)?(kind==='grille'?' mřížky':' potrubí'):'');
 const el=k=>document.getElementById('i'+k);
-const num=k=>{const x=parseFloat(el(k).value.replace(/\s/g,'').replace(',','.'));return isFinite(x)&&x>0?x:null};
+function calcExpr(s){
+ s=s.replace(/\s/g,'').replace(/,/g,'.').replace(/[x×]/gi,'*').replace(/÷/g,'/');
+ if(!/^[0-9+\-*\/().]+$/.test(s))return NaN;
+ let i=0;
+ const expr=()=>{let v=term();while(s[i]==='+'||s[i]==='-'){const o=s[i++],r=term();v=o==='+'?v+r:v-r}return v};
+ const term=()=>{let v=fac();while(s[i]==='*'||s[i]==='/'){const o=s[i++],r=fac();v=o==='*'?v*r:v/r}return v};
+ const fac=()=>{
+  if(s[i]==='-'){i++;return -fac()}
+  if(s[i]==='+'){i++;return fac()}
+  if(s[i]==='('){i++;const v=expr();if(s[i]!==')')throw 0;i++;return v}
+  const m=/^(\d+\.?\d*|\.\d+)/.exec(s.slice(i));if(!m)throw 0;i+=m[0].length;return parseFloat(m[0]);
+ };
+ try{const v=expr();return i===s.length?v:NaN}catch(e){return NaN}
+}
+const num=k=>{const x=calcExpr(el(k).value);return isFinite(x)&&x>0?x:null};
 const fmt=(x,d)=>x.toLocaleString('cs-CZ',{maximumFractionDigits:d});
 const dec=(k,x)=>k==='Q'?(x<100?1:0):(k==='V'?2:1);
 const setVal=(k,s)=>{vals[k]=s;el(k).value=s};
@@ -111,6 +125,7 @@ function build(){
  document.querySelectorAll('select.dd').forEach(s=>s.addEventListener('change',()=>{if(!s.value)return;setVal(s.dataset.k,fmt(+s.value,0));s.value='';calc()}));
  fs.forEach(k=>{
   el(k).addEventListener('input',()=>{vals[k]=el(k).value;calc()});
+  el(k).addEventListener('change',()=>{if(k!==mode&&/[+*\/×÷x()-]/i.test(el(k).value)){const x=num(k);if(x!==null){setVal(k,fmt(x,4));calc()}}});
   el(k).addEventListener('keydown',e=>{if(e.key==='ArrowUp'||e.key==='ArrowDown'){e.preventDefault();stepBy(k,e.key==='ArrowUp'?1:-1)}});
  });
 }
